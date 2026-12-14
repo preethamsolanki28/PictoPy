@@ -251,9 +251,12 @@ export default function NetflixStylePlayer({
   const handleVolumeChange = (newVolume: number[]) => {
     if (videoRef.current) {
       const volumeValue = newVolume[0];
-      videoRef.current.volume = volumeValue;
+      // Keep the last audible level so the Unmute control can restore it.
+      if (volumeValue > 0) {
+        videoRef.current.volume = volumeValue;
+        setVolume(volumeValue);
+      }
       videoRef.current.muted = volumeValue === 0;
-      setVolume(volumeValue);
       setIsMuted(volumeValue === 0);
     }
   };
