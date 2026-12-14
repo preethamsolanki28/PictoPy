@@ -231,6 +231,23 @@ describe('NetflixStylePlayer', () => {
     expect(screen.getByTestId('icon-volume')).toBeInTheDocument();
   });
 
+  test('unmuting after sliding to zero restores the previous volume', () => {
+    const { container } = render(
+      <NetflixStylePlayer videoSrc="video.mp4" title="Test" description="" />,
+    );
+    const video = container.querySelector('video')!;
+    const slider = screen.getByRole('slider', { name: 'Volume' });
+
+    fireEvent.change(slider, { target: { value: '0.4' } });
+    fireEvent.change(slider, { target: { value: '0' } });
+    expect(video.muted).toBe(true);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Unmute' }));
+    expect(video.muted).toBe(false);
+    expect(video.volume).toBe(0.4);
+    expect(slider).toHaveValue('0.4');
+  });
+
   test('play/pause button updates when video ends', () => {
     render(
       <NetflixStylePlayer
