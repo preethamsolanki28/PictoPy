@@ -52,9 +52,11 @@ const AlbumsListStub = () => {
 };
 
 const AlbumDetailWithLoader = () => {
+  const navigate = useNavigate();
   const { loading, message } = useSelector((state: RootState) => state.loader);
   return (
     <>
+      <button onClick={() => navigate('/albums/a2')}>Switch album</button>
       <Routes>
         <Route path="/albums/:albumId" element={<AlbumDetail />} />
         <Route path="/albums" element={<AlbumsListStub />} />
@@ -115,6 +117,57 @@ describe('AlbumDetail', () => {
       success: true,
       data: [{ id: 'i1', path: '/p/i1.jpg', thumbnailPath: '/p/i1.jpg' }],
     });
+  });
+
+  test('does not show the previous album photo count while another album loads', async () => {
+    const firstAlbum = {
+      success: true,
+      data: { album: { album_id: 'a1', album_name: 'First album' } },
+    };
+    const secondAlbum = {
+      success: true,
+      data: { album: { album_id: 'a2', album_name: 'Second album' } },
+    };
+    mockGetAlbumById.mockImplementation((id: string) =>
+      Promise.resolve(id === 'a1' ? firstAlbum : secondAlbum),
+    );
+    mockFetchAllImages.mockResolvedValue({
+      success: true,
+      data: ['i1', 'i2', 'i3'].map((id) => ({
+        id,
+        path: `/p/${id}.jpg`,
+        thumbnailPath: `/p/${id}.jpg`,
+      })),
+    });
+    let releaseImages: (value: unknown) => void = () => {};
+    mockGetAlbumImages.mockImplementation((id: string) =>
+      id === 'a1'
+        ? Promise.resolve({ success: true, image_ids: ['i1'] })
+        : new Promise((resolve) => {
+            releaseImages = resolve;
+          }),
+    );
+    const user = userEvent.setup();
+    const { queryClient } = renderDetail();
+
+    await screen.findByText('First album');
+    await screen.findByText('1 photo');
+    queryClient.setQueryData(['album', 'a2'], secondAlbum);
+    const watcher = watchForInsertedText('Album not found');
+    await user.click(screen.getByRole('button', { name: 'Switch album' }));
+    await screen.findByText('Second album');
+
+    expect(watcher.stop()).toBe(false);
+    expect(screen.queryByText('1 photo')).not.toBeInTheDocument();
+    expect(screen.getAllByTestId('album-image-skeleton')).not.toHaveLength(0);
+
+    await waitFor(() =>
+      expect(mockGetAlbumImages).toHaveBeenCalledWith('a2', undefined),
+    );
+    releaseImages({ success: true, image_ids: ['i2', 'i3'] });
+
+    await screen.findByText('2 photos');
+    expect(screen.queryAllByTestId('album-image-skeleton')).toHaveLength(0);
   });
 
   test('shows skeletons while images load instead of a blocking loader', async () => {

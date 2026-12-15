@@ -46,6 +46,9 @@ const albumsSlice = createSlice({
     },
 
     setSelectedAlbum(state, action: PayloadAction<Album | null>) {
+      if (state.selectedAlbum?.id !== action.payload?.id) {
+        state.albumImages = [];
+      }
       state.selectedAlbum = action.payload;
     },
 

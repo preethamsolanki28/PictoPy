@@ -52,7 +52,8 @@ export const AlbumDetail = () => {
   const location = useLocation();
   const { albumId } = useParams<{ albumId: string }>();
 
-  const album = useSelector(selectSelectedAlbum);
+  const selectedAlbum = useSelector(selectSelectedAlbum);
+  const album = selectedAlbum?.id === albumId ? selectedAlbum : null;
   const images = useSelector(selectAlbumImages);
   const isImageViewOpen = useSelector(selectIsImageViewOpen);
 
@@ -137,28 +138,27 @@ export const AlbumDetail = () => {
     },
   });
 
-  useEffect(() => {
-    if (albumData) {
-      // Backend returns album data with album_id, album_name format
-      const responseData = albumData.data as any;
-      const backendAlbum = (responseData?.album || responseData) as any;
+  // Backend returns album data with album_id, album_name format.
+  const responseData = albumData?.data as any;
+  const backendAlbum = (responseData?.album || responseData) as any;
+  const hasMatchingAlbumData =
+    !!backendAlbum?.album_id && backendAlbum.album_id === albumId;
 
-      if (backendAlbum && backendAlbum.album_id) {
-        // Transform backend format to frontend format
-        const albumInfo: Album = {
-          id: backendAlbum.album_id,
-          name: backendAlbum.album_name,
-          description: backendAlbum.description || '',
-          is_locked: backendAlbum.is_locked || false,
-          cover_image_path: backendAlbum.cover_image_path,
-          image_count: backendAlbum.image_count || 0,
-          created_at: backendAlbum.created_at ?? null,
-          updated_at: backendAlbum.updated_at ?? null,
-        };
-        dispatch(setSelectedAlbum(albumInfo));
-      }
-    }
-  }, [albumData, dispatch]);
+  useEffect(() => {
+    if (!hasMatchingAlbumData) return;
+
+    const albumInfo: Album = {
+      id: backendAlbum.album_id,
+      name: backendAlbum.album_name,
+      description: backendAlbum.description || '',
+      is_locked: backendAlbum.is_locked || false,
+      cover_image_path: backendAlbum.cover_image_path,
+      image_count: backendAlbum.image_count || 0,
+      created_at: backendAlbum.created_at ?? null,
+      updated_at: backendAlbum.updated_at ?? null,
+    };
+    dispatch(setSelectedAlbum(albumInfo));
+  }, [backendAlbum, dispatch, hasMatchingAlbumData]);
 
   useEffect(() => {
     if (imagesError) {
@@ -251,7 +251,7 @@ export const AlbumDetail = () => {
     return null;
   }
 
-  if (isLoadingAlbum) {
+  if (isLoadingAlbum || (!album && hasMatchingAlbumData)) {
     return (
       <div className="flex h-full items-center justify-center">
         <p className="text-muted-foreground">Loading album...</p>
